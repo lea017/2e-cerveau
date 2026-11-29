@@ -2174,10 +2174,10 @@ function fRender(){
 function fSessionActive(){return fRunning||fLeft<fMin*60;}
 function renderMini(){
   const mp=$("#miniplayer");if(!mp)return;
-  const show=fSessionActive()&&fCurView!=="focus";
-  mp.hidden=!show;
-  document.body.classList.toggle("mini-on",show);
-  if(!show)return;
+  const vis=fSessionActive()&&fCurView!=="focus";
+  mp.hidden=!vis;
+  document.body.classList.toggle("mini-on",vis);
+  if(!vis)return;
   $("#mp-time").textContent=fFmt(fLeft);
   $("#mp-prog").style.width=(100*(1-fLeft/(fMin*60)))+"%";
   // icône play/pause
@@ -2186,6 +2186,9 @@ function renderMini(){
     :`<path d="M8 5l11 7-11 7z"/>`;
   $("#mp-toggle").setAttribute("aria-label",fRunning?"Pause":"Reprendre");
 }
+// Battement indépendant : garde le mini-lecteur à jour et visible sur toutes les pages,
+// quoi qu'il arrive à la navigation (il ne disparaît plus en changeant de page).
+setInterval(renderMini,1000);
 function fTick(){
   fLeft--;
   if(fLeft<=0){clearInterval(fTimer);fTimer=null;fRunning=false;fLeft=0;fRender();fDone();return;}
