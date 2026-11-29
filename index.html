@@ -412,23 +412,6 @@ svg.chart{width:100%;height:170px;display:block;margin-top:6px;overflow:visible}
   box-shadow:0 -2px 16px rgba(42,43,36,.05)}
 /* comble l'espace sous la barre surélevée pour que ce soit net (pas de bande vide) */
 .tabbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:var(--tabbar-lift,0px);background:var(--surface)}
-/* Bulle flottante du minuteur — déplaçable partout à l'écran */
-.minibubble{position:fixed;z-index:60;width:76px;height:76px;
-  left:var(--mb-x,auto);top:var(--mb-y,auto);right:14px;bottom:calc(var(--tabbar-h,72px) + 16px + env(safe-area-inset-bottom,0px));
-  touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
-.minibubble.placed{right:auto;bottom:auto}
-.minibubble.dragging{cursor:grabbing}
-.minibubble .mb-ring{position:absolute;inset:0;width:76px;height:76px;transform:rotate(-90deg);filter:drop-shadow(0 6px 16px rgba(42,67,52,.35))}
-.minibubble .mb-bg{fill:var(--accent);stroke:rgba(255,255,255,.18);stroke-width:4}
-.minibubble .mb-fg{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;
-  stroke-dasharray:201;stroke-dashoffset:201;transition:stroke-dashoffset 1s linear}
-.minibubble .mb-inner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#fff;pointer-events:none}
-.minibubble .mb-time{font-size:.74rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
-.minibubble .mb-toggle{pointer-events:auto;background:none;border:0;padding:2px;cursor:pointer;display:flex}
-.minibubble .mb-toggle svg{width:16px;height:16px;fill:#fff;stroke:none}
-.minibubble .mb-close{position:absolute;top:-4px;right:-4px;width:22px;height:22px;border-radius:50%;
-  border:2px solid var(--card);background:var(--muted);color:#fff;font-size:.7rem;font-weight:700;cursor:pointer;
-  display:flex;align-items:center;justify-content:center;line-height:1;z-index:1}
 /* Masque le badge "Powered by Netlify" qui recouvre la barre du bas */
 .netlify-badge,[class*="netlify-badge"],[id*="netlify-badge"],
 a[href*="netlify.com"],a[href*="netlify.app/drop"],
@@ -890,7 +873,7 @@ svg.bchart{width:100%;height:150px;display:block;margin-top:8px;overflow:visible
     <div class="focus-ctrl">
       <button class="btn" id="f-start">Démarrer</button>
       <button class="btn ghost" id="f-reset">Réinitialiser</button>
-      <button class="btn ghost" id="f-mini">Réduire ▾</button>
+      <button class="btn ghost" id="f-popout">⧉ Fenêtre flottante</button>
     </div>
     <div class="note" id="focus-note">À chaque session focus terminée : +10 pts, et du temps qui ne part pas dans le scroll.</div>
   </div>
@@ -1217,18 +1200,6 @@ svg.bchart{width:100%;height:150px;display:block;margin-top:8px;overflow:visible
 </div>
 
 <!-- Bottom nav -->
-<!-- Bulle flottante du minuteur focus (déplaçable, style Spotify / bulle vidéo) -->
-<div class="minibubble" id="miniplayer" hidden>
-  <svg class="mb-ring" viewBox="0 0 72 72" aria-hidden="true">
-    <circle class="mb-bg" cx="36" cy="36" r="32"/>
-    <circle class="mb-fg" id="mp-ring" cx="36" cy="36" r="32"/>
-  </svg>
-  <div class="mb-inner">
-    <span class="mb-time tnum" id="mp-time">25:00</span>
-    <button class="mb-toggle" id="mp-toggle" aria-label="Pause"><svg viewBox="0 0 24 24" id="mp-toggle-ic"><rect x="7" y="6" width="3.5" height="12" rx="1"/><rect x="13.5" y="6" width="3.5" height="12" rx="1"/></svg></button>
-  </div>
-  <button class="mb-close" id="mp-stop" aria-label="Arrêter">✕</button>
-</div>
 <nav class="tabbar" id="tabbar">
   <button data-v="home" aria-current="true"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Accueil</span></button>
   <button data-v="habitudes"><svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><rect x="3" y="4" width="18" height="16" rx="3"/></svg><span>Habitudes</span></button>
@@ -1621,7 +1592,7 @@ function show(v){
   $$("#nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===v));
   $$("#tabbar button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===v));
   $$("section[role=tabpanel]").forEach(s=>s.hidden=s.dataset.view!==v);
-  if(typeof fCurView!=="undefined"){fCurView=v;renderMini();}
+  if(typeof fCurView!=="undefined"){fCurView=v;}
   if(/^[a-z]+$/.test(v))location.hash=v;
   if(v==="stats")renderStats();
   if(v==="habitudes")renderHabits();
@@ -2167,56 +2138,44 @@ function weekId(){const dt=new Date();const on=new Date(dt);on.setDate(dt.getDat
 function fFmt(s){const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=s%60;
   const p=(n)=>n<10?"0"+n:""+n;
   return h>0?`${h}:${p(m)}:${p(ss)}`:`${m}:${p(ss)}`;}
-let fCurView="home"; // vue active (pour masquer le mini-lecteur sur la page Focus)
+let fCurView="home";
+// Page HTML autonome de la fenêtre flottante du minuteur
+const POPOUT_HTML=`<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<title>Focus</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;font-family:-apple-system,system-ui,sans-serif}
+body{height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+background:#1f3329;color:#eef5ef;user-select:none}
+.wrap{position:relative;width:200px;height:200px}
+svg{width:200px;height:200px;transform:rotate(-90deg)}
+.bg{fill:none;stroke:rgba(255,255,255,.14);stroke-width:12}
+.fg{fill:none;stroke:#9cc2a0;stroke-width:12;stroke-linecap:round;stroke-dasharray:565;stroke-dashoffset:565;transition:stroke-dashoffset 1s linear}
+.t{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:12px}
+button{font-family:inherit;font-size:1rem;font-weight:600;border:0;border-radius:12px;padding:12px 22px;cursor:pointer}
+#tg{background:#9cc2a0;color:#13241b}#st{background:rgba(255,255,255,.14);color:#eef5ef}
+.lbl{font-size:.8rem;letter-spacing:.12em;color:#9cc2a0;text-transform:uppercase}
+</style></head><body>
+<div class="lbl">FOCUS</div>
+<div class="wrap"><svg viewBox="0 0 200 200"><circle class="bg" cx="100" cy="100" r="90"/><circle class="fg" id="r" cx="100" cy="100" r="90"/></svg><div class="t" id="t">--:--</div></div>
+<div class="btns"><button id="tg">Pause</button><button id="st">Arrêter</button></div>
+<script>
+var R=2*Math.PI*90;
+function fmt(s){var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=s%60,p=function(n){return n<10?'0'+n:''+n};return h>0?h+':'+p(m)+':'+p(ss):m+':'+p(ss)}
+window.addEventListener('message',function(e){var d=e.data;if(!d||d.type!=='tick')return;
+document.getElementById('t').textContent=fmt(d.left);
+document.getElementById('r').style.strokeDashoffset=R*(d.left/d.total);
+document.getElementById('tg').textContent=d.running?'Pause':'Reprendre';});
+document.getElementById('tg').onclick=function(){window.opener&&window.opener.postMessage({fw:'toggle'},'*')};
+document.getElementById('st').onclick=function(){window.opener&&window.opener.postMessage({fw:'stop'},'*')};
+<\/script></body></html>`;
 function fRender(){
   $("#timer").textContent=fFmt(fLeft);
   $("#ring-fg").style.strokeDashoffset=RING*(1-fLeft/(fMin*60));
   $("#timer").classList.toggle("run",fRunning);
-  renderMini();
+  syncPopout();
 }
-// Mini-lecteur : visible si une session est en cours (ou en pause) et qu'on n'est pas sur la page Focus
 function fSessionActive(){return fRunning||fLeft<fMin*60;}
-const MB_RING=2*Math.PI*32; // périmètre du cercle de la bulle
-function renderMini(){
-  const mp=$("#miniplayer");if(!mp)return;
-  const vis=fSessionActive(); // visible partout, même sur la page Focus
-  mp.hidden=!vis;
-  if(!vis)return;
-  $("#mp-time").textContent=fFmt(fLeft);
-  const frac=1-fLeft/(fMin*60);
-  $("#mp-ring").style.strokeDashoffset=MB_RING*(1-frac);
-  $("#mp-toggle-ic").innerHTML=fRunning
-    ?`<rect x="7" y="6" width="3.5" height="12" rx="1"/><rect x="13.5" y="6" width="3.5" height="12" rx="1"/>`
-    :`<path d="M8 5l11 7-11 7z"/>`;
-  $("#mp-toggle").setAttribute("aria-label",fRunning?"Pause":"Reprendre");
-}
-// Battement indépendant : garde la bulle à jour et visible partout, quoi qu'il arrive.
-setInterval(renderMini,1000);
-// Déplacer la bulle au doigt / à la souris (comme une bulle vidéo flottante)
-(function makeBubbleDraggable(){
-  const mp=$("#miniplayer");if(!mp)return;
-  let moved=false,sx=0,sy=0,ox=0,oy=0;
-  mp.addEventListener("pointerdown",e=>{
-    if(e.target.closest(".mb-close"))return; // le ✕ n'entame pas un drag
-    moved=false;const r=mp.getBoundingClientRect();ox=r.left;oy=r.top;sx=e.clientX;sy=e.clientY;
-    mp.classList.add("dragging");mp.setPointerCapture(e.pointerId);
-    const onMove=(ev)=>{
-      const dx=ev.clientX-sx,dy=ev.clientY-sy;if(Math.abs(dx)>4||Math.abs(dy)>4)moved=true;
-      let nx=ox+dx,ny=oy+dy;
-      const W=mp.offsetWidth,H=mp.offsetHeight;
-      nx=Math.max(6,Math.min(nx,window.innerWidth-W-6));
-      ny=Math.max(6,Math.min(ny,window.innerHeight-H-6));
-      mp.classList.add("placed");
-      mp.style.setProperty("--mb-x",nx+"px");mp.style.setProperty("--mb-y",ny+"px");
-    };
-    const onUp=(ev)=>{
-      mp.removeEventListener("pointermove",onMove);mp.removeEventListener("pointerup",onUp);
-      mp.classList.remove("dragging");
-      if(!moved&&!ev.target.closest(".mb-toggle")){show("focus");} // tap simple → ouvre le grand minuteur
-    };
-    mp.addEventListener("pointermove",onMove);mp.addEventListener("pointerup",onUp);
-  });
-})();
 function fTick(){
   fLeft--;
   if(fLeft<=0){clearInterval(fTimer);fTimer=null;fRunning=false;fLeft=0;fRender();fDone();return;}
@@ -2256,19 +2215,35 @@ $("#f-start").addEventListener("click",()=>{
   fRender();
 });
 $("#f-reset").addEventListener("click",()=>{clearInterval(fTimer);fTimer=null;fRunning=false;fLeft=fMin*60;$("#f-start").textContent="Démarrer";fRender();});
-// Mini-lecteur : boutons
-$("#mp-toggle").addEventListener("click",(e)=>{
-  e.stopPropagation();
-  if(fRunning){clearInterval(fTimer);fTimer=null;fRunning=false;$("#f-start").textContent="Reprendre";}
-  else{fRunning=true;$("#f-start").textContent="Pause";fTimer=setInterval(fTick,1000);}
-  fRender();
+/* ---- Fenêtre flottante du minuteur (popup séparée, survit si on réduit l'app) ---- */
+let popWin=null;
+function syncPopout(){
+  if(!popWin||popWin.closed)return;
+  try{popWin.postMessage({type:"tick",left:fLeft,total:fMin*60,running:fRunning},"*");}catch(e){}
+}
+// reçoit les actions de la popup (pause / stop)
+window.addEventListener("message",e=>{
+  if(!e.data||!e.data.fw)return;
+  if(e.data.fw==="toggle"){
+    if(fRunning){clearInterval(fTimer);fTimer=null;fRunning=false;$("#f-start").textContent="Reprendre";}
+    else{fRunning=true;$("#f-start").textContent="Pause";fTimer=setInterval(fTick,1000);}
+    fRender();
+  }else if(e.data.fw==="stop"){clearInterval(fTimer);fTimer=null;fRunning=false;fLeft=fMin*60;$("#f-start").textContent="Démarrer";fRender();}
 });
-$("#mp-stop").addEventListener("click",(e)=>{e.stopPropagation();clearInterval(fTimer);fTimer=null;fRunning=false;fLeft=fMin*60;$("#f-start").textContent="Démarrer";fRender();});
-// Bouton "Réduire" : revient à l'accueil → le mini-lecteur apparaît (si une session est en cours)
-$("#f-mini").addEventListener("click",()=>{
-  if(!fSessionActive()){$("#f-mini").textContent="Lance d'abord le minuteur";setTimeout(()=>$("#f-mini").textContent="Réduire ▾",1500);return;}
-  show("home");
-});
+function openPopout(){
+  // ouvre (ou ré-ouvre) une petite fenêtre dédiée au minuteur
+  const w=300,h=330;
+  const x=window.screenX+window.outerWidth-w-30,y=window.screenY+80;
+  popWin=window.open("","c2focus","popup=yes,width="+w+",height="+h+",left="+Math.max(0,x)+",top="+Math.max(0,y));
+  if(!popWin){alert("Autorise les fenêtres pop-up pour ce site, puis réessaie.");return;}
+  popWin.document.open();
+  popWin.document.write(POPOUT_HTML);
+  popWin.document.close();
+  setTimeout(syncPopout,120);
+}
+$("#f-popout").addEventListener("click",openPopout);
+// réalimente la popup si elle redemande l'état (au chargement)
+setInterval(()=>{if(popWin&&!popWin.closed)syncPopout();},1000);
 
 /* ---- Calendrier visuel (jour / semaine, catégories colorées) ---- */
 const DAYS_FR=["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"];
