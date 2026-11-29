@@ -412,6 +412,20 @@ svg.chart{width:100%;height:170px;display:block;margin-top:6px;overflow:visible}
   box-shadow:0 -2px 16px rgba(42,43,36,.05)}
 /* comble l'espace sous la barre surélevée pour que ce soit net (pas de bande vide) */
 .tabbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:var(--tabbar-lift,0px);background:var(--surface)}
+/* Mini-lecteur du minuteur (au-dessus de la barre) */
+.miniplayer{position:fixed;left:8px;right:8px;z-index:21;bottom:calc(var(--tabbar-h,72px) + 8px + env(safe-area-inset-bottom,0px));
+  display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;
+  background:var(--accent);color:#fff;box-shadow:0 8px 24px rgba(42,67,52,.28);overflow:hidden}
+.miniplayer .mp-prog{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.16);transition:width 1s linear;z-index:0}
+.miniplayer>*{position:relative;z-index:1}
+.mp-main{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:9px;background:none;border:0;color:#fff;font-family:inherit;cursor:pointer;text-align:left;padding:0}
+.mp-ic{width:20px;height:20px;flex:none;stroke:#fff;fill:none}
+.mp-label{font-size:.82rem;font-weight:600;opacity:.9}
+.mp-time{margin-left:auto;font-size:1rem;font-weight:700;font-variant-numeric:tabular-nums}
+.mp-btn{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.mp-btn svg{width:17px;height:17px;fill:#fff;stroke:none}
+.mp-btn:active{background:rgba(255,255,255,.3)}
+body.mini-on #fab{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
 /* Masque le badge "Powered by Netlify" qui recouvre la barre du bas */
 .netlify-badge,[class*="netlify-badge"],[id*="netlify-badge"],
 a[href*="netlify.com"],a[href*="netlify.app/drop"],
@@ -441,7 +455,7 @@ a[href*="netlify.com"],a[href*="netlify.app/drop"],
 
 /* FAB capture rapide */
 #fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));
-  bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:25;
+  bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:25;transition:bottom .2s;
   width:54px;height:54px;border-radius:50%;border:0;cursor:pointer;
   background:var(--accent);color:#fff;display:grid;place-items:center;
   box-shadow:0 4px 16px rgba(63,122,71,.35),0 2px 6px rgba(42,43,36,.2)}
@@ -1199,6 +1213,17 @@ svg.bchart{width:100%;height:150px;display:block;margin-top:8px;overflow:visible
 </div>
 
 <!-- Bottom nav -->
+<!-- Mini-lecteur du minuteur focus (style Spotify réduit) -->
+<div class="miniplayer" id="miniplayer" hidden>
+  <div class="mp-prog" id="mp-prog"></div>
+  <button class="mp-main" id="mp-open">
+    <svg class="mp-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+    <span class="mp-label">Focus</span>
+    <span class="mp-time tnum" id="mp-time">25:00</span>
+  </button>
+  <button class="mp-btn" id="mp-toggle" aria-label="Pause"><svg viewBox="0 0 24 24" id="mp-toggle-ic"><rect x="7" y="6" width="3.5" height="12" rx="1"/><rect x="13.5" y="6" width="3.5" height="12" rx="1"/></svg></button>
+  <button class="mp-btn" id="mp-stop" aria-label="Arrêter"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+</div>
 <nav class="tabbar" id="tabbar">
   <button data-v="home" aria-current="true"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Accueil</span></button>
   <button data-v="habitudes"><svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><rect x="3" y="4" width="18" height="16" rx="3"/></svg><span>Habitudes</span></button>
@@ -1591,6 +1616,7 @@ function show(v){
   $$("#nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===v));
   $$("#tabbar button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===v));
   $$("section[role=tabpanel]").forEach(s=>s.hidden=s.dataset.view!==v);
+  if(typeof fCurView!=="undefined"){fCurView=v;renderMini();}
   if(/^[a-z]+$/.test(v))location.hash=v;
   if(v==="stats")renderStats();
   if(v==="habitudes")renderHabits();
@@ -2134,10 +2160,28 @@ const RING=2*Math.PI*88;
 $("#ring-fg").style.strokeDasharray=RING;$("#ring-fg").style.strokeDashoffset=0;
 function weekId(){const dt=new Date();const on=new Date(dt);on.setDate(dt.getDate()-((dt.getDay()+6)%7));return dayKey(on);}
 function fFmt(s){const m=Math.floor(s/60),ss=s%60;return `${m}:${ss<10?"0":""}${ss}`;}
+let fCurView="home"; // vue active (pour masquer le mini-lecteur sur la page Focus)
 function fRender(){
   $("#timer").textContent=fFmt(fLeft);
   $("#ring-fg").style.strokeDashoffset=RING*(1-fLeft/(fMin*60));
   $("#timer").classList.toggle("run",fRunning);
+  renderMini();
+}
+// Mini-lecteur : visible si une session est en cours (ou en pause) et qu'on n'est pas sur la page Focus
+function fSessionActive(){return fRunning||fLeft<fMin*60;}
+function renderMini(){
+  const mp=$("#miniplayer");if(!mp)return;
+  const show=fSessionActive()&&fCurView!=="focus";
+  mp.hidden=!show;
+  document.body.classList.toggle("mini-on",show);
+  if(!show)return;
+  $("#mp-time").textContent=fFmt(fLeft);
+  $("#mp-prog").style.width=(100*(1-fLeft/(fMin*60)))+"%";
+  // icône play/pause
+  $("#mp-toggle-ic").innerHTML=fRunning
+    ?`<rect x="7" y="6" width="3.5" height="12" rx="1"/><rect x="13.5" y="6" width="3.5" height="12" rx="1"/>`
+    :`<path d="M8 5l11 7-11 7z"/>`;
+  $("#mp-toggle").setAttribute("aria-label",fRunning?"Pause":"Reprendre");
 }
 function fTick(){
   fLeft--;
@@ -2178,6 +2222,14 @@ $("#f-start").addEventListener("click",()=>{
   fRender();
 });
 $("#f-reset").addEventListener("click",()=>{clearInterval(fTimer);fTimer=null;fRunning=false;fLeft=fMin*60;$("#f-start").textContent="Démarrer";fRender();});
+// Mini-lecteur : boutons
+$("#mp-toggle").addEventListener("click",()=>{
+  if(fRunning){clearInterval(fTimer);fTimer=null;fRunning=false;$("#f-start").textContent="Reprendre";}
+  else{fRunning=true;$("#f-start").textContent="Pause";fTimer=setInterval(fTick,1000);}
+  fRender();
+});
+$("#mp-stop").addEventListener("click",()=>{clearInterval(fTimer);fTimer=null;fRunning=false;fLeft=fMin*60;$("#f-start").textContent="Démarrer";fRender();});
+$("#mp-open").addEventListener("click",()=>show("focus"));
 
 /* ---- Calendrier visuel (jour / semaine, catégories colorées) ---- */
 const DAYS_FR=["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"];
