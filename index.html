@@ -872,7 +872,7 @@ svg.bchart{width:100%;height:150px;display:block;margin-top:8px;overflow:visible
     <div class="focus-modes" id="focus-modes"></div>
     <div class="focus-custom" id="focus-custom">
       <label>Durée perso</label>
-      <input id="f-custom" type="number" inputmode="numeric" min="1" max="180" placeholder="min">
+      <input id="f-custom" type="number" inputmode="numeric" min="1" max="600" placeholder="min">
       <button class="btn ghost" id="f-custom-set">OK</button>
     </div>
     <div class="ring-wrap ring-label">
@@ -887,6 +887,7 @@ svg.bchart{width:100%;height:150px;display:block;margin-top:8px;overflow:visible
     <div class="focus-ctrl">
       <button class="btn" id="f-start">Démarrer</button>
       <button class="btn ghost" id="f-reset">Réinitialiser</button>
+      <button class="btn ghost" id="f-mini">Réduire ▾</button>
     </div>
     <div class="note" id="focus-note">À chaque session focus terminée : +10 pts, et du temps qui ne part pas dans le scroll.</div>
   </div>
@@ -2211,7 +2212,7 @@ $("#focus-modes").addEventListener("click",e=>{
   fMin=+b.dataset.min;fLeft=fMin*60;renderFocusChips();fRender();
 });
 $("#f-custom-set").addEventListener("click",()=>{
-  const v=parseInt($("#f-custom").value,10);if(!v||v<1||v>180)return;
+  const v=parseInt($("#f-custom").value,10);if(!v||v<1||v>600)return;
   const durs=getFocusDurs();if(!durs.includes(v)){durs.push(v);store.set("focus_durs",durs);}
   fMin=v;fLeft=fMin*60;$("#f-custom").value="";renderFocusChips();fRender();
 });
@@ -2230,6 +2231,11 @@ $("#mp-toggle").addEventListener("click",()=>{
 });
 $("#mp-stop").addEventListener("click",()=>{clearInterval(fTimer);fTimer=null;fRunning=false;fLeft=fMin*60;$("#f-start").textContent="Démarrer";fRender();});
 $("#mp-open").addEventListener("click",()=>show("focus"));
+// Bouton "Réduire" : revient à l'accueil → le mini-lecteur apparaît (si une session est en cours)
+$("#f-mini").addEventListener("click",()=>{
+  if(!fSessionActive()){$("#f-mini").textContent="Lance d'abord le minuteur";setTimeout(()=>$("#f-mini").textContent="Réduire ▾",1500);return;}
+  show("home");
+});
 
 /* ---- Calendrier visuel (jour / semaine, catégories colorées) ---- */
 const DAYS_FR=["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"];
