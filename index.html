@@ -2160,7 +2160,9 @@ let fMin=25,fLeft=25*60,fTimer=null,fRunning=false;
 const RING=2*Math.PI*88;
 $("#ring-fg").style.strokeDasharray=RING;$("#ring-fg").style.strokeDashoffset=0;
 function weekId(){const dt=new Date();const on=new Date(dt);on.setDate(dt.getDate()-((dt.getDay()+6)%7));return dayKey(on);}
-function fFmt(s){const m=Math.floor(s/60),ss=s%60;return `${m}:${ss<10?"0":""}${ss}`;}
+function fFmt(s){const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=s%60;
+  const p=(n)=>n<10?"0"+n:""+n;
+  return h>0?`${h}:${p(m)}:${p(ss)}`:`${m}:${p(ss)}`;}
 let fCurView="home"; // vue active (pour masquer le mini-lecteur sur la page Focus)
 function fRender(){
   $("#timer").textContent=fFmt(fLeft);
