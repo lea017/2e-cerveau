@@ -2131,7 +2131,7 @@ function renderHeatmap(){
 }
 $("#hm-pick")&&$("#hm-pick").addEventListener("click",e=>{const b=e.target.closest("[data-hm]");if(!b)return;hmSel=b.dataset.hm;renderHeatmap();});
 /* ---- Focus ---- */
-let fMin=25,fLeft=25*60,fTimer=null,fRunning=false;
+let fMin=25,fLeft=25*60,fTimer=null,fRunning=false,fEndAt=0;
 const RING=2*Math.PI*88;
 $("#ring-fg").style.strokeDasharray=RING;$("#ring-fg").style.strokeDashoffset=0;
 function weekId(){const dt=new Date();const on=new Date(dt);on.setDate(dt.getDate()-((dt.getDay()+6)%7));return dayKey(on);}
@@ -2160,12 +2160,14 @@ button{font-family:inherit;font-size:1rem;font-weight:600;border:0;border-radius
 <div class="wrap"><svg viewBox="0 0 200 200"><circle class="bg" cx="100" cy="100" r="90"/><circle class="fg" id="r" cx="100" cy="100" r="90"/></svg><div class="t" id="t">--:--</div></div>
 <div class="btns"><button id="tg">Pause</button><button id="st">Arrêter</button></div>
 <script>
-var R=2*Math.PI*90;
+var R=2*Math.PI*90,st={left:0,total:1500,running:false,endAt:0};
 function fmt(s){var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=s%60,p=function(n){return n<10?'0'+n:''+n};return h>0?h+':'+p(m)+':'+p(ss):m+':'+p(ss)}
-window.addEventListener('message',function(e){var d=e.data;if(!d||d.type!=='tick')return;
-document.getElementById('t').textContent=fmt(d.left);
-document.getElementById('r').style.strokeDashoffset=R*(d.left/d.total);
-document.getElementById('tg').textContent=d.running?'Pause':'Reprendre';});
+function draw(){var left=st.running&&st.endAt?Math.max(0,Math.round((st.endAt-Date.now())/1000)):st.left;
+document.getElementById('t').textContent=fmt(left);
+document.getElementById('r').style.strokeDashoffset=R*(left/(st.total||1));
+document.getElementById('tg').textContent=st.running?'Pause':'Reprendre';}
+window.addEventListener('message',function(e){var d=e.data;if(!d||d.type!=='tick')return;st=d;draw();});
+setInterval(draw,1000); // la popup calcule son temps toute seule → reste juste même si l'app est en veille
 document.getElementById('tg').onclick=function(){window.opener&&window.opener.postMessage({fw:'toggle'},'*')};
 document.getElementById('st').onclick=function(){window.opener&&window.opener.postMessage({fw:'stop'},'*')};
 <\/script></body></html>`;
@@ -2176,9 +2178,10 @@ function fRender(){
   syncPopout();
 }
 function fSessionActive(){return fRunning||fLeft<fMin*60;}
+// Minuteur basé sur l'heure réelle (immunisé contre la mise en veille des onglets en arrière-plan)
 function fTick(){
-  fLeft--;
-  if(fLeft<=0){clearInterval(fTimer);fTimer=null;fRunning=false;fLeft=0;fRender();fDone();return;}
+  if(fEndAt){fLeft=Math.max(0,Math.round((fEndAt-Date.now())/1000));}
+  if(fLeft<=0){clearInterval(fTimer);fTimer=null;fRunning=false;fEndAt=0;fLeft=0;fRender();fDone();return;}
   fRender();
 }
 function fDone(){
@@ -2209,26 +2212,27 @@ $("#f-custom-set").addEventListener("click",()=>{
   fMin=v;fLeft=fMin*60;$("#f-custom").value="";renderFocusChips();fRender();
 });
 $("#f-custom").addEventListener("keydown",e=>{if(e.key==="Enter")$("#f-custom-set").click();});
-$("#f-start").addEventListener("click",()=>{
-  if(fRunning){clearInterval(fTimer);fTimer=null;fRunning=false;$("#f-start").textContent="Reprendre";}
-  else{fRunning=true;$("#f-start").textContent="Pause";fTimer=setInterval(fTick,1000);}
+function fToggle(){
+  if(fRunning){clearInterval(fTimer);fTimer=null;fRunning=false;fEndAt=0;$("#f-start").textContent="Reprendre";}
+  else{fRunning=true;fEndAt=Date.now()+fLeft*1000;$("#f-start").textContent="Pause";fTimer=setInterval(fTick,1000);}
   fRender();
-});
-$("#f-reset").addEventListener("click",()=>{clearInterval(fTimer);fTimer=null;fRunning=false;fLeft=fMin*60;$("#f-start").textContent="Démarrer";fRender();});
+}
+$("#f-start").addEventListener("click",fToggle);
+$("#f-reset").addEventListener("click",()=>{clearInterval(fTimer);fTimer=null;fRunning=false;fEndAt=0;fLeft=fMin*60;$("#f-start").textContent="Démarrer";fRender();});
+// au retour au premier plan, recalcule immédiatement (sans attendre le prochain tick)
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&fRunning)fTick();});
 /* ---- Fenêtre flottante du minuteur (popup séparée, survit si on réduit l'app) ---- */
 let popWin=null;
 function syncPopout(){
   if(!popWin||popWin.closed)return;
-  try{popWin.postMessage({type:"tick",left:fLeft,total:fMin*60,running:fRunning},"*");}catch(e){}
+  // on envoie l'heure de fin : la popup calcule son temps elle-même, donc elle reste juste même si l'app est en veille
+  try{popWin.postMessage({type:"tick",left:fLeft,total:fMin*60,running:fRunning,endAt:fEndAt},"*");}catch(e){}
 }
 // reçoit les actions de la popup (pause / stop)
 window.addEventListener("message",e=>{
   if(!e.data||!e.data.fw)return;
-  if(e.data.fw==="toggle"){
-    if(fRunning){clearInterval(fTimer);fTimer=null;fRunning=false;$("#f-start").textContent="Reprendre";}
-    else{fRunning=true;$("#f-start").textContent="Pause";fTimer=setInterval(fTick,1000);}
-    fRender();
-  }else if(e.data.fw==="stop"){clearInterval(fTimer);fTimer=null;fRunning=false;fLeft=fMin*60;$("#f-start").textContent="Démarrer";fRender();}
+  if(e.data.fw==="toggle"){fToggle();}
+  else if(e.data.fw==="stop"){clearInterval(fTimer);fTimer=null;fRunning=false;fEndAt=0;fLeft=fMin*60;$("#f-start").textContent="Démarrer";fRender();}
 });
 function openPopout(){
   // ouvre (ou ré-ouvre) une petite fenêtre dédiée au minuteur
