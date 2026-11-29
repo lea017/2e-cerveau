@@ -168,16 +168,18 @@ section[role="tabpanel"]{padding-bottom:16px}
 .morn-tag{font-size:.72rem;font-weight:700;color:var(--accent-ink);background:var(--accent-soft);padding:3px 11px;border-radius:999px;white-space:nowrap}
 .morn-flow{margin-top:12px;position:relative;padding-left:4px}
 .morn-step{display:flex;align-items:center;gap:12px;padding:8px 0;position:relative}
-.morn-step::before{content:"";position:absolute;left:46px;top:0;bottom:0;width:2px;background:var(--line)}
+.morn-step::before{content:"";position:absolute;left:65px;top:0;bottom:0;width:2px;background:var(--line);z-index:0}
 .morn-step:first-child::before{top:50%}.morn-step:last-child::before{bottom:50%}
+.morn-step{cursor:pointer;border-radius:8px;transition:background .12s}
+.morn-step:active{background:var(--accent-soft)}
 .morn-step .ms-t{flex:0 0 42px;text-align:right;font-size:.78rem;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;z-index:1}
-.morn-step .ms-b{flex:1 1 auto;min-width:0;font-size:.9rem;padding-left:16px;position:relative}
-.morn-step .ms-b::before{content:"";position:absolute;left:-6px;top:50%;transform:translateY(-50%);width:9px;height:9px;border-radius:50%;background:var(--line);border:2px solid var(--card);z-index:1}
+.morn-step .ms-box{flex:0 0 20px;width:20px;height:20px;border-radius:6px;border:2px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center;font-size:.8rem;color:#fff;font-weight:700;z-index:1;margin-left:14px}
+.morn-step .ms-b{flex:1 1 auto;min-width:0;font-size:.9rem;padding-left:12px;position:relative}
 .morn-step.now .ms-t{color:var(--accent-ink)}
 .morn-step.now .ms-b{font-weight:700}
-.morn-step.now .ms-b::before{background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.morn-step.past .ms-t,.morn-step.past .ms-b{color:var(--muted);opacity:.7}
-.morn-step.past .ms-b::before{background:var(--accent)}
+.morn-step.now .ms-box{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.morn-step.checked .ms-box{background:var(--accent);border-color:var(--accent)}
+.morn-step.checked .ms-t,.morn-step.checked .ms-b{color:var(--muted);text-decoration:line-through;opacity:.7}
 .lbl-wrap{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
 .lbl-wrap .lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hab-t{font-size:.7rem;color:var(--muted);font-weight:600}
@@ -273,7 +275,12 @@ svg.chart{width:100%;height:170px;display:block;margin-top:6px;overflow:visible}
 .timer{font-family:var(--f-display);font-size:3.4rem;font-weight:700;text-align:center;letter-spacing:.02em;margin:8px 0}
 .timer.run{color:var(--accent)}
 .focus-ctrl{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-.focus-modes{display:flex;gap:8px;justify-content:center;margin-bottom:6px}
+.focus-modes{display:flex;gap:8px;justify-content:center;margin-bottom:6px;flex-wrap:wrap}
+.chip-x{font-size:.65rem;opacity:.6;margin-left:3px;cursor:pointer}
+.focus-custom{display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:10px}
+.focus-custom label{font-size:.78rem;font-weight:600;color:var(--muted)}
+.focus-custom input{width:72px;font-family:inherit;font-size:.9rem;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--fg);text-align:center}
+.focus-custom .btn{padding:7px 14px;font-size:.84rem}
 .ring-wrap{display:grid;place-items:center;margin:4px 0}
 .ring{transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:9}
@@ -765,6 +772,16 @@ svg.bchart{width:100%;height:150px;display:block;margin-top:8px;overflow:visible
     </div>
     <div class="sub" id="morn-sub">Ta routine calée sur ton heure de départ.</div>
     <div class="morn-flow" id="morn-flow"></div>
+    <div class="note" style="margin-top:8px">Tape une étape pour la cocher quand tu l'as faite.</div>
+  </div>
+  <!-- Ma soirée -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14a8 8 0 01-10-10 8 8 0 1010 10z"/></svg> Ma soirée</h3>
+    </div>
+    <div class="sub">Pour finir la journée en beauté et bien dormir.</div>
+    <div class="morn-flow" id="eve-flow"></div>
+    <div class="note" style="margin-top:8px">Tape une étape pour la cocher. Adapte les horaires les soirs d'escalade.</div>
   </div>
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
@@ -838,10 +855,11 @@ svg.bchart{width:100%;height:150px;display:block;margin-top:8px;overflow:visible
   <div class="card">
     <h3><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 12l3-3"/><path d="M12 4V2"/></svg> Mode focus</h3>
     <div class="sub">Pose ton téléphone loin. Lance le minuteur. Un seul truc à la fois.</div>
-    <div class="focus-modes">
-      <button class="chip" data-min="25" aria-current="true">25 min</button>
-      <button class="chip" data-min="50">50 min</button>
-      <button class="chip" data-min="15">15 min</button>
+    <div class="focus-modes" id="focus-modes"></div>
+    <div class="focus-custom" id="focus-custom">
+      <label>Durée perso</label>
+      <input id="f-custom" type="number" inputmode="numeric" min="1" max="180" placeholder="min">
+      <button class="btn ghost" id="f-custom-set">OK</button>
     </div>
     <div class="ring-wrap ring-label">
       <svg class="ring" width="200" height="200" viewBox="0 0 200 200">
@@ -1798,38 +1816,63 @@ function habTime(h){
   if(h.tEnt&&isEntrepriseDay())return h.tEnt;
   return h.t;
 }
-// Ma matinée : séquence ordonnée avec horaires, selon école/entreprise
+// Ma matinée : séquence ordonnée, cochable, selon école/entreprise
 function renderMorning(){
   const flow=$("#morn-flow");if(!flow)return;
   const ent=isEntrepriseDay();const wd=(new Date().getDay()+6)%7;
-  if(wd>=5){$("#morn-tag").textContent="Week-end";$("#morn-sub").textContent="Pas de départ aujourd'hui — garde quand même un lever régulier.";
-    flow.innerHTML=`<div class="morn-step"><span class="ms-t">~08:30</span><span class="ms-b">Lever tranquille + routine à ton rythme</span></div>`;return;}
-  $("#morn-tag").textContent=ent?"Jour entreprise":"Jour école";
-  $("#morn-sub").textContent=ent?"Départ 7h00 · anglais 30 min":"Départ 7h50 · anglais 1h";
-  const steps=ent?[
-    ["05:40","Lever + étirements (5-10 min)"],
-    ["05:50","Douche + skincare"],
-    ["06:00","Anglais TOEIC (30 min)"],
-    ["06:30","Petit déj + intention du jour"],
-    ["06:50","S'habiller + affaires"],
-    ["07:00","Départ ✓"],
-  ]:[
-    ["05:50","Lever + étirements (5-10 min)"],
-    ["06:00","Douche + skincare"],
-    ["06:10","Anglais TOEIC (1h)"],
-    ["07:10","Petit déj + intention + lumière"],
-    ["07:40","S'habiller + affaires"],
-    ["07:50","Départ ✓"],
+  let steps;
+  if(wd>=5){$("#morn-tag").textContent="Week-end";$("#morn-sub").textContent="Pas de départ — garde quand même un lever régulier.";
+    steps=[["m1","~08:30","Lever tranquille + routine à ton rythme"]];
+  }else{
+    $("#morn-tag").textContent=ent?"Jour entreprise":"Jour école";
+    $("#morn-sub").textContent=ent?"Départ 7h00 · anglais 30 min":"Départ 7h50 · anglais 1h";
+    steps=ent?[
+      ["m1","05:40","Lever + étirements (5-10 min)"],["m2","05:50","Douche + skincare"],
+      ["m3","06:00","Anglais TOEIC (30 min)"],["m4","06:30","Petit déj + intention du jour"],
+      ["m5","06:50","S'habiller + affaires"],["m6","07:00","Départ ✓"],
+    ]:[
+      ["m1","05:50","Lever + étirements (5-10 min)"],["m2","06:00","Douche + skincare"],
+      ["m3","06:10","Anglais TOEIC (1h)"],["m4","07:10","Petit déj + intention + lumière"],
+      ["m5","07:40","S'habiller + affaires"],["m6","07:50","Départ ✓"],
+    ];
+  }
+  flow.innerHTML=routineHTML(steps,"morn");
+}
+// Ma soirée : routine du soir cochable (indépendante du jour)
+function renderEvening(){
+  const flow=$("#eve-flow");if(!flow)return;
+  const steps=[
+    ["e1","20:00","Séance / escalade ou révisions"],["e2","21:15","Dîner léger"],
+    ["e3","21:45","Lire 10 min"],["e4","21:50","Méditation / respiration"],
+    ["e5","21:55","Skincare du soir"],["e6","22:00","Journaling (victoire + demain)"],
+    ["e7","22:10","Préparer les affaires + petit déj de demain"],["e8","22:20","Au lit · téléphone loin"],
   ];
+  flow.innerHTML=routineHTML(steps,"eve");
+}
+// Génère le HTML d'une routine cochable (états stockés par jour)
+function routineHTML(steps,prefix){
+  const key="routine_"+prefix+"_"+dayKey();const done=store.get(key,{});
   const nowM=new Date().getHours()*60+new Date().getMinutes();
-  flow.innerHTML=steps.map(([t,b])=>{
-    const[hh,mm]=t.split(":").map(Number);const sm=hh*60+mm;
-    const past=nowM>sm+5;const now=Math.abs(nowM-sm)<=15;
-    return `<div class="morn-step ${past?"past":""} ${now?"now":""}"><span class="ms-t">${t}</span><span class="ms-b">${b}</span></div>`;
+  return steps.map(([id,t,b])=>{
+    const[hh,mm]=t.replace("~","").split(":").map(Number);const sm=hh*60+mm;
+    const isDone=!!done[id];
+    const now=!isDone&&Math.abs(nowM-sm)<=15;
+    return `<div class="morn-step ${isDone?"checked":""} ${now?"now":""}" data-rstep="${prefix}:${id}">
+      <span class="ms-t">${t}</span>
+      <span class="ms-box">${isDone?"✓":""}</span>
+      <span class="ms-b">${b}</span></div>`;
   }).join("");
 }
+// Clic sur une étape → coche / décoche
+document.addEventListener("click",e=>{
+  const step=e.target.closest("[data-rstep]");if(!step)return;
+  const[prefix,id]=step.dataset.rstep.split(":");
+  const key="routine_"+prefix+"_"+dayKey();const done=store.get(key,{});const was=done[id];
+  done[id]=!was;store.set(key,done);if(!was)addPts(1);
+  if(prefix==="morn")renderMorning();else renderEvening();
+});
 function renderHabits(){
-  renderMorning();
+  renderMorning();renderEvening();
   const key="habits_"+dayKey();const st=store.get(key,{});const H=getHabits();
   // barre de filtres par domaine
   const fbar=$("#hab-filter");
@@ -2111,8 +2154,24 @@ function renderFocus(){
   const d=store.get("focus_week_"+weekId(),{min:0,n:0});
   $("#focus-total").textContent=d.min+" min";$("#focus-count").textContent=d.n+" session"+(d.n>1?"s":"")+" focus";
 }
-$(".focus-modes").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b||fRunning)return;
-  $$(".focus-modes .chip").forEach(x=>x.setAttribute("aria-current",x===b));fMin=+b.dataset.min;fLeft=fMin*60;fRender();});
+// Durées pomodoro : par défaut 25/50/15 + durées perso que Léa ajoute
+function getFocusDurs(){return store.get("focus_durs",[25,50,15]);}
+function renderFocusChips(){
+  const durs=getFocusDurs();
+  $("#focus-modes").innerHTML=durs.map(m=>`<button class="chip" data-min="${m}" aria-current="${m===fMin}">${m} min${durs.length>3&&![25,50,15].includes(m)?` <span class="chip-x" data-del="${m}">✕</span>`:""}</button>`).join("");
+}
+$("#focus-modes").addEventListener("click",e=>{
+  const del=e.target.closest(".chip-x");
+  if(del){e.stopPropagation();const durs=getFocusDurs().filter(x=>x!==+del.dataset.del);store.set("focus_durs",durs);renderFocusChips();return;}
+  const b=e.target.closest(".chip");if(!b||fRunning)return;
+  fMin=+b.dataset.min;fLeft=fMin*60;renderFocusChips();fRender();
+});
+$("#f-custom-set").addEventListener("click",()=>{
+  const v=parseInt($("#f-custom").value,10);if(!v||v<1||v>180)return;
+  const durs=getFocusDurs();if(!durs.includes(v)){durs.push(v);store.set("focus_durs",durs);}
+  fMin=v;fLeft=fMin*60;$("#f-custom").value="";renderFocusChips();fRender();
+});
+$("#f-custom").addEventListener("keydown",e=>{if(e.key==="Enter")$("#f-custom-set").click();});
 $("#f-start").addEventListener("click",()=>{
   if(fRunning){clearInterval(fTimer);fTimer=null;fRunning=false;$("#f-start").textContent="Reprendre";}
   else{fRunning=true;$("#f-start").textContent="Pause";fTimer=setInterval(fTick,1000);}
@@ -2943,7 +3002,7 @@ $("#ics-sync").addEventListener("click",()=>syncICS(false));
 function renderAll(){
   renderPts();renderNow();renderHomeSummary();renderHabits();renderPlanning();renderTodos();renderRoutines();renderValues();
   renderSessChips();renderSessExos();renderExams();renderToeic();renderJournal();renderBudget();renderGoals();renderMusc();renderShop();renderMeals();
-  fRender();renderFocus();
+  fRender();renderFocus();renderFocusChips();
 }
 
 /* ---- Masque tout badge "Powered by Netlify" qui gêne la barre du bas ---- */
