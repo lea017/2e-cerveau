@@ -1485,15 +1485,14 @@ const REAL_EVENTS_SEED={
 // Lien ICS de l'emploi du temps Polytech (ADE univ-tours)
 const ICS_URL="https://ade.univ-tours.fr/jsp/custom/modules/plannings/V3LM5EYA.shu";
 function getReal(){
-  // Le seed (emploi du temps réel intégré, avec heures de fin + noms courts) est prioritaire.
-  // La synchro ICS ne complète QUE les jours absents du seed, et seulement si elle a des heures de fin.
+  // La synchro ADE (à jour) est prioritaire ; le seed intégré n'est qu'un secours pour les jours qu'elle ne couvre pas.
   const synced=store.get("real_events_synced",null);
-  if(!synced)return REAL_EVENTS_SEED;
+  if(!synced||!Object.keys(synced).length)return REAL_EVENTS_SEED;
   const out={...REAL_EVENTS_SEED};
   for(const dk in synced){
-    if(out[dk])continue; // le seed gagne toujours sur un jour qu'il connaît
     const arr=synced[dk];
-    if(Array.isArray(arr)&&arr.length&&arr.every(e=>e&&e.e))out[dk]=arr; // synchro acceptée seulement si complète
+    // la synchro remplace le seed pour ce jour si elle est complète (heures de fin présentes)
+    if(Array.isArray(arr)&&arr.length&&arr.every(e=>e&&e.e))out[dk]=arr;
   }
   return out;
 }
@@ -1532,18 +1531,30 @@ function shortCourse(t){
 }
 async function syncICS(silent){
   const btn=$("#ics-sync");if(btn){btn.disabled=true;btn.textContent="Synchro…";}
-  const urls=[ICS_URL,"https://corsproxy.io/?url="+encodeURIComponent(ICS_URL),"https://api.allorigins.win/raw?url="+encodeURIComponent(ICS_URL)];
+  // plusieurs proxys CORS en secours (si l'un est en panne, on passe au suivant)
+  const enc=encodeURIComponent(ICS_URL);
+  const urls=[
+    "https://corsproxy.io/?url="+enc,
+    "https://api.allorigins.win/raw?url="+enc,
+    "https://api.codetabs.com/v1/proxy/?quest="+ICS_URL,
+    "https://thingproxy.freeboard.io/fetch/"+ICS_URL,
+    ICS_URL
+  ];
   let ok=false,err="";
   for(const u of urls){
-    try{const r=await fetch(u,{cache:"no-store"});if(!r.ok){err="HTTP "+r.status;continue;}
+    try{
+      const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),9000);
+      const r=await fetch(u,{cache:"no-store",signal:ctrl.signal});clearTimeout(to);
+      if(!r.ok){err="HTTP "+r.status;continue;}
       const txt=await r.text();if(!/BEGIN:VEVENT/.test(txt)){err="format inattendu";continue;}
-      const ev=parseICS(txt);if(Object.keys(ev).length){store.set("real_events_synced",ev);store.set("ics_last",Date.now());ok=true;break;}
+      const ev=parseICS(txt);
+      if(Object.keys(ev).length){store.set("real_events_synced",ev);store.set("ics_last",Date.now());ok=true;break;}
       else err="aucun cours trouvé";
-    }catch(e){err=e.message;}
+    }catch(e){err=e.name==="AbortError"?"délai dépassé":e.message;}
   }
   if(btn){btn.disabled=false;btn.textContent="Synchroniser mes cours";}
   if(ok){renderPlanning();renderNow();if($("#ics-status"))$("#ics-status").textContent="Cours à jour · "+new Date().toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});}
-  else if(!silent&&$("#ics-status"))$("#ics-status").textContent="Échec de la synchro ("+err+"). Réessaie ou utilise les cours manuels.";
+  else if(!silent&&$("#ics-status"))$("#ics-status").textContent="Synchro impossible pour l'instant ("+err+"). Réessaie dans un moment.";
   return ok;
 }
 const ROUTINES={
@@ -3079,8 +3090,10 @@ $("#ics-sync").addEventListener("click",()=>syncICS(false));
  }
  const last=store.get("ics_last",0);
  if($("#ics-status")&&store.get("real_events_synced",null))$("#ics-status").textContent="Cours à jour · "+new Date(last).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
- // auto-synchro si jamais fait ou > 6h
- if(Date.now()-last>6*3600e3)syncICS(true);}
+ // auto-synchro à chaque ouverture (silencieuse) pour avoir l'EDT à jour
+ syncICS(true);}
+// re-synchronise aussi quand on revient sur l'app après l'avoir quittée
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){const last=store.get("ics_last",0);if(Date.now()-last>5*60e3)syncICS(true);}});
 
 /* ---- Rendu complet (réutilisable après synchro) ---- */
 function renderAll(){
