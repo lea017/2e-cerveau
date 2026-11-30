@@ -234,6 +234,12 @@ section[role="tabpanel"]{padding-bottom:16px}
 .exam:last-child{border-bottom:0}
 .exam .en{font-weight:600;font-size:.92rem}.exam .ed{font-size:.78rem;color:var(--muted)}
 .exam-auto{font-size:.6rem;font-weight:700;color:#9e3a30;background:#f6dedb;padding:1px 6px;border-radius:999px;margin-left:6px;vertical-align:middle}
+.ics-import{display:flex;align-items:center;justify-content:center;gap:9px;padding:16px;border:2px dashed var(--line);border-radius:12px;cursor:pointer;color:var(--accent-ink);font-weight:600;font-size:.9rem;transition:.15s;margin:4px 0}
+.ics-import:hover,.ics-import.over{border-color:var(--accent);background:var(--accent-soft)}
+.ics-import .ic{width:20px;height:20px;stroke:var(--accent)}
+.ics-paste{margin-top:8px}
+.ics-paste summary{font-size:.82rem;color:var(--muted);cursor:pointer;padding:4px 0}
+.ics-paste textarea{width:100%;min-height:90px;margin-top:6px;font-family:ui-monospace,monospace;font-size:.78rem;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);resize:vertical}
 .exam .cd{font-family:var(--f-display);font-weight:700;font-size:1.3rem;text-align:right;color:var(--accent-ink)}
 .exam .cd small{display:block;font-size:.62rem;font-weight:500;color:var(--muted);letter-spacing:.05em}
 
@@ -954,7 +960,17 @@ svg.bchart{width:100%;height:150px;display:block;margin-top:8px;overflow:visible
     <h3><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 11-3-6.7M21 4v4h-4"/></svg> Emploi du temps</h3>
     <div class="sub" id="ics-status">Cours synchronisés depuis Polytech</div>
     <button class="btn" id="ics-sync" style="width:100%;margin-top:6px">Synchroniser mes cours</button>
-    <div class="note">L'appli récupère tes cours directement depuis ton lien Polytech, où qu'elle soit hébergée. Elle se resynchronise aussi toute seule à l'ouverture.</div>
+    <div class="add-sep">Si la synchro ne passe pas</div>
+    <label class="ics-import" id="ics-drop">
+      <input type="file" id="ics-file" accept=".ics,text/calendar" hidden>
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></svg>
+      <span>Importer mon fichier .ics</span>
+    </label>
+    <div class="note">Fiable à 100% : télécharge ton EDT depuis ADE (menu Export → iCalendar / .ics), puis dépose le fichier ici. Tu peux aussi coller son contenu ci-dessous.</div>
+    <details class="ics-paste"><summary>Coller le contenu du fichier</summary>
+      <textarea id="ics-text" placeholder="Colle ici tout le contenu du fichier .ics (commence par BEGIN:VCALENDAR)"></textarea>
+      <button class="btn ghost" id="ics-paste-btn" style="width:100%;margin-top:6px">Mettre à jour mon EDT</button>
+    </details>
   </div>
 </section>
 
@@ -3064,6 +3080,26 @@ $("#cap-confirm").addEventListener("click",()=>{
 
 /* ---- Synchro ICS : bouton + auto ---- */
 $("#ics-sync").addEventListener("click",()=>syncICS(false));
+// Import manuel du fichier .ics (fiable, indépendant des proxys)
+function importICSText(txt){
+  if(!/BEGIN:VEVENT/.test(txt||"")){if($("#ics-status"))$("#ics-status").textContent="Ce fichier ne ressemble pas à un .ics (pas de cours trouvés).";return false;}
+  const ev=parseICS(txt);
+  if(!Object.keys(ev).length){if($("#ics-status"))$("#ics-status").textContent="Aucun cours trouvé dans ce fichier.";return false;}
+  store.set("real_events_synced",ev);store.set("ics_last",Date.now());
+  renderPlanning();renderNow();
+  if($("#ics-status"))$("#ics-status").textContent="Cours à jour (import) · "+new Date().toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  return true;
+}
+$("#ics-file").addEventListener("change",e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  const rd=new FileReader();rd.onload=()=>{importICSText(String(rd.result));e.target.value="";};rd.readAsText(f);
+});
+// glisser-déposer le fichier sur la zone
+const drop=$("#ics-drop");
+if(drop){["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop",e=>{const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(f){const rd=new FileReader();rd.onload=()=>importICSText(String(rd.result));rd.readAsText(f);}});}
+$("#ics-paste-btn").addEventListener("click",()=>{const t=$("#ics-text").value.trim();if(importICSText(t))$("#ics-text").value="";});
 {
  // Migration : purge toute synchro ICS en cache (localStorage + Supabase) qui écrasait le seed
  if(store.get("ics_fmt",0)<4){store.set("real_events_synced",null);store.set("ics_last",0);store.set("ics_fmt",4);}
