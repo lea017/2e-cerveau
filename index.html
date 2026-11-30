@@ -1426,25 +1426,23 @@ const BUDGET_SEED=[
 // Exams saisis à la main + exams détectés automatiquement dans l'EDT
 function autoExams(){
   const real=(typeof getReal==="function")?getReal():{};const out=[];
-  for(const dk in real){(real[dk]||[]).forEach(r=>{if(typeof isExam==="function"&&isExam(r.b))
-    out.push({id:"auto-"+dk+"-"+r.t,n:r.b.replace(/\s*(examen|CC|contr[oô]le_?terminal|contr[oô]le|rattrapage)\s*/gi," ").replace(/\s+/g," ").trim()||r.b,d:dk,note:(r.t||"")+(r.n?" · "+r.n:""),auto:true});});}
+  for(const dk in real){(real[dk]||[]).forEach(r=>{
+    if(!(typeof isExam==="function"&&isExam(r.b)))return;
+    let nm=r.b.replace(/\bexamen\b|\bCC\b|contr[oô]le[_ ]?terminal|contr[oô]le|rattrapage|partiel/gi," ")
+      .replace(/_/g," ").replace(/\s+/g," ").replace(/^[\s·&-]+|[\s·&-]+$/g,"").trim();
+    if(!nm||nm.length<2)nm=r.b.replace(/_/g," ").trim();
+    out.push({id:"auto-"+dk+"-"+r.t,n:nm,d:dk,note:(r.t||"")+(r.n?" · "+r.n:""),auto:true});});}
   return out;
 }
 const getExams=()=>{const manual=store.get("exams",EXAMS_SEED);const auto=autoExams();
-  // évite les doublons (même date)
+  const hidden=store.get("exams_hidden",[]); // exams auto annulés que Léa a retirés
   const dates=new Set(manual.map(e=>e.d));
-  return manual.concat(auto.filter(e=>!dates.has(e.d)));};
+  return manual.concat(auto.filter(e=>!dates.has(e.d)&&!hidden.includes(e.id)));};
 const getGoals=()=>store.get("goals",GOALS_SEED);
 const getBudget=()=>store.get("budget",BUDGET_SEED);
-const PLANNING_SEED={
-  0:[{t:"17:50",b:"Anglais TOEIC",n:"en rentrant"},{t:"19:30",b:"Révision",n:"1h"},{t:"21:00",b:"PUSH",n:"Basic-Fit Saran"}],
-  1:[{t:"17:50",b:"Anglais TOEIC",n:"en rentrant"},{t:"19:30",b:"Révision",n:"1h"},{t:"21:00",b:"LEGS",n:"Basic-Fit Saran"}],
-  2:[{t:"18:30",b:"Escalade",n:"Vertical'Art"},{t:"21:00",b:"Anglais TOEIC",n:"après la grimpe"}],
-  3:[{t:"17:50",b:"Anglais TOEIC",n:"en rentrant"},{t:"19:30",b:"Révision",n:"1h"},{t:"21:00",b:"PULL",n:"Basic-Fit Saran"}],
-  4:[{t:"14:30",b:"UPPER",n:"Basic-Fit Saran"},{t:"17:00",b:"Révision",n:"fin d'aprèm"},{t:"Soir",b:"Temps libre",n:""}],
-  5:[{t:"Matin",b:"Lumière / sortie",n:""},{t:"14:00",b:"Révision",n:"2h"}],
-  6:[{t:"Matin",b:"Repos",n:""},{t:"14:00",b:"Révision",n:"3h"}],
-};
+// Planning perso : désormais un vrai calendrier daté (une clé = une date "AAAA-MM-JJ"),
+// plus de blocs qui se répètent chaque semaine.
+const PLANNING_SEED={};
 function getPlanning(){return store.get("planning",PLANNING_SEED);}
 function savePlanning(p){store.set("planning",p);}
 /* Events réels importés du calendrier (par date AAAA-MM-JJ). Mis à jour sur demande. */
@@ -1775,7 +1773,7 @@ function renderProgCards(){
   $("#pc-pts").textContent=store.get("points",0);
 }
 function renderHomeToday(){
-  const wd=(new Date().getDay()+6)%7;const p=getPlanning();const perso=(p[wd]||[]).slice();
+  const wd=(new Date().getDay()+6)%7;const p=getPlanning();const perso=(p[dayKey()]||[]).slice();
   const real=getReal()[dateForWeekday(wd)]||[];
   const all=[...real.map(r=>({...r,real:true})),...perso].sort((a,b)=>String(a.t).localeCompare(String(b.t),"fr",{numeric:true}));
   $("#home-today").innerHTML=all.length?all.map(r=>`<div class="ht ${r.real?"realh":""}"><span class="htt">${esc(r.t)}</span>
@@ -2276,9 +2274,9 @@ function currentDate(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDat
 function weekMonday(off){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-wdOf(d)+off*7);return d;}
 // Events d'une date donnée : cours ICS (par date) + perso (par jour de semaine)
 function eventsForDate(date){
-  const out=[];const dk=dkOf(date);const wd=wdOf(date);
+  const out=[];const dk=dkOf(date);
   (getReal()[dk]||[]).forEach(r=>out.push({t:r.t,e:r.e,b:r.b,n:r.n,cat:isExam(r.b)?"exam":"cours",real:true}));
-  (getPlanning()[wd]||[]).forEach((r,i)=>out.push({t:r.t,e:r.e,b:r.b,n:r.n,cat:r.cat||guessCat(r.b),idx:i}));
+  (getPlanning()[dk]||[]).forEach((r,i)=>out.push({t:r.t,e:r.e,b:r.b,n:r.n,cat:r.cat||guessCat(r.b),idx:i}));
   return out.filter(e=>toMin(e.t)!=null).sort((a,b)=>toMin(a.t)-toMin(b.t));
 }
 function endMin(e,startM){const em=toMin(e.e);return (em!=null&&em>startM)?em:startM+60;} // durée par défaut 1h
@@ -2311,15 +2309,15 @@ function scrollToFirst(){
 function renderPersoManage(){
   const box=$("#perso-manage");if(!box)return;
   if(calView!=="jour"){box.innerHTML="";return;}
-  const wd=wdOf(currentDate());const perso=(getPlanning()[wd]||[]);
+  const dk=dkOf(currentDate());const perso=(getPlanning()[dk]||[]);
   if(!perso.length){box.innerHTML="";return;}
   box.innerHTML=`<div class="realtag" style="margin-top:10px">Mes blocs perso ce jour</div>`+
     perso.map((r,i)=>`<div class="bud-row"><span style="display:flex;align-items:center;gap:8px"><span class="cat-${r.cat||guessCat(r.b)}" style="width:10px;height:10px;border-radius:3px;background:var(--c);display:inline-block"></span>${esc(r.t)}${r.e?"–"+esc(r.e):""} · ${esc(r.b)}</span>
-      <button class="del" data-pdel="${i}" data-wd="${wd}" aria-label="Supprimer">✕</button></div>`).join("");
+      <button class="del" data-pdel="${i}" data-dk="${dk}" aria-label="Supprimer">✕</button></div>`).join("");
 }
 $("#perso-manage").addEventListener("click",e=>{
   const del=e.target.closest("[data-pdel]");if(!del)return;
-  const wd=+del.dataset.wd;const p=getPlanning();(p[wd]=p[wd]||[]).splice(+del.dataset.pdel,1);savePlanning(p);renderPlanning();renderNow();
+  const dk=del.dataset.dk;const p=getPlanning();(p[dk]=p[dk]||[]).splice(+del.dataset.pdel,1);savePlanning(p);renderPlanning();renderNow();
 });
 function renderDayGrid(grid){
   const date=currentDate();const isToday=calOffset===0;
@@ -2347,7 +2345,7 @@ function renderDayGrid(grid){
     const timeLbl=realEnd!=null?esc(e.t)+"–"+esc(e.e):esc(e.t); // n'affiche la fin QUE si réelle
     bl.innerHTML=`<div class="eb-t">${esc(e.b)}</div><div class="eb-m">${timeLbl}${e.n?" · "+esc(e.n):""}</div>`+(e.real?"":`<span class="eb-grip">⋮⋮</span>`);
     bl.dataset.ev=JSON.stringify({t:e.t,e:realEnd!=null?e.e:"",b:e.b,n:e.n,cat:e.cat,idx:e.idx,real:!!e.real});
-    if(!e.real&&e.idx!=null){bl.dataset.idx=e.idx;bl.dataset.wd=wdOf(date);}
+    if(!e.real&&e.idx!=null){bl.dataset.idx=e.idx;bl.dataset.dk=dkOf(date);}
     layer.appendChild(bl);
   });
 }
@@ -2401,7 +2399,7 @@ function openEvDetail(ev){
     $("#evd-actions").innerHTML=`<button class="btn ghost" id="evd-close2">Fermer</button>`;
   }else{
     // bloc perso : éditable
-    editEv={wd:wdOf(currentDate()),idx:ev.idx};
+    editEv={dk:dkOf(currentDate()),idx:ev.idx};
     $("#evd-content").innerHTML=`
       <div class="evd-title">Modifier le bloc</div>
       <div class="evd-form">
@@ -2420,12 +2418,12 @@ $("#evdetail").addEventListener("click",e=>{
   if(e.target.id==="evdetail"||e.target.id==="evd-close2"){closeEvDetail();return;}
   if(e.target.id==="evd-save"&&editEv){
     const b=$("#ed-b").value.trim();if(!b)return;
-    const p=getPlanning();const row=p[editEv.wd][editEv.idx];if(!row){closeEvDetail();return;}
+    const p=getPlanning();const row=(p[editEv.dk]||[])[editEv.idx];if(!row){closeEvDetail();return;}
     row.b=b;row.t=$("#ed-t").value||row.t;row.e=$("#ed-e").value||"";row.n=$("#ed-n").value.trim();row.cat=$("#ed-cat").value;
     savePlanning(p);closeEvDetail();renderPlanning();renderNow();return;
   }
   if(e.target.id==="evd-del"&&editEv){
-    const p=getPlanning();p[editEv.wd].splice(editEv.idx,1);savePlanning(p);closeEvDetail();renderPlanning();renderNow();return;
+    const p=getPlanning();(p[editEv.dk]||[]).splice(editEv.idx,1);savePlanning(p);closeEvDetail();renderPlanning();renderNow();return;
   }
 });
 $("#calendar").addEventListener("click",e=>{
@@ -2439,7 +2437,7 @@ function snapMin(m){return Math.round(m/15)*15;} // pas de 15 min
 $("#calendar").addEventListener("pointerdown",e=>{
   if(calView!=="jour")return;
   const bl=e.target.closest(".evblock.editable");if(!bl)return;
-  const idx=+bl.dataset.idx,wd=+bl.dataset.wd;if(isNaN(idx))return;
+  const idx=+bl.dataset.idx,dk=bl.dataset.dk;if(isNaN(idx)||!dk)return;
   const layer=bl.parentElement;const startY=e.clientY;const origTop=parseFloat(bl.style.top);
   let moved=false;
   dragInfo={bl,idx,wd,origTop};
@@ -2456,7 +2454,7 @@ $("#calendar").addEventListener("pointerdown",e=>{
     bl.classList.remove("dragging");
     if(moved){
       const nt=parseFloat(bl.style.top);const newStart=CAL_START*60+snapMin(nt/SLOT_H*60);
-      const p=getPlanning();const row=p[wd][idx];if(row){
+      const p=getPlanning();const row=(p[dk]||[])[idx];if(row){
         const dur=toMin(row.e)!=null&&toMin(row.e)>toMin(row.t)?toMin(row.e)-toMin(row.t):null;
         row.t=minToStr(newStart);if(dur)row.e=minToStr(newStart+dur);
         savePlanning(p);renderPlanning();renderNow();
@@ -2479,8 +2477,8 @@ $("#cal-date").addEventListener("change",()=>{
 $("#ev-add").addEventListener("click",()=>{
   const t=$("#ev-time").value.trim(),e=$("#ev-end").value.trim(),b=$("#ev-title").value.trim();
   if(!b||toMin(t)==null){$("#ev-title").focus();return;}
-  const n=$("#ev-note").value.trim();const cat=$("#ev-cat").value;const wd=wdOf(currentDate());
-  const p=getPlanning();(p[wd]=p[wd]||[]).push({t,e,b,n,cat});savePlanning(p);
+  const n=$("#ev-note").value.trim();const cat=$("#ev-cat").value;const dk=dkOf(currentDate());
+  const p=getPlanning();(p[dk]=p[dk]||[]).push({t,e,b,n,cat});savePlanning(p);
   $("#ev-time").value="";$("#ev-end").value="";$("#ev-title").value="";$("#ev-note").value="";renderPlanning();renderNow();
 });
 $("#ev-title").addEventListener("keydown",e=>{if(e.key==="Enter")$("#ev-add").click();});
@@ -2689,11 +2687,17 @@ function renderExams(){
     const past=days<0;const soon=days>=0&&days<=5;
     return `<div class="exam"><div><div class="en">${esc(e.n)}${e.auto?`<span class="exam-auto">EDT</span>`:""}</div><div class="ed">${dd}${e.note?" · "+esc(e.note):""}</div></div>
       <div style="display:flex;align-items:center;gap:8px"><div class="cd tnum" style="${past?"color:var(--muted)":soon?"color:#d05a4e":""}">${past?"✓":"J-"+days}<small>${past?"passé":"jours"}</small></div>
-      ${e.auto?"":`<button class="del" data-id="${e.id}" aria-label="Supprimer">✕</button>`}</div></div>`;
+      <button class="del" data-id="${e.id}" data-auto="${e.auto?1:0}" aria-label="${e.auto?"Masquer (annulé)":"Supprimer"}">✕</button></div></div>`;
   }).join(""):`<div class="empty">Aucun examen à venir.</div>`;
 }
 $("#exams").addEventListener("click",e=>{const del=e.target.closest(".del");if(!del)return;
-  store.set("exams",store.get("exams",EXAMS_SEED).filter(x=>x.id!==del.dataset.id));renderExams();renderHomeSummary();});
+  if(del.dataset.auto==="1"){
+    // exam détecté dans l'EDT mais annulé : on le masque
+    const hid=store.get("exams_hidden",[]);if(!hid.includes(del.dataset.id)){hid.push(del.dataset.id);store.set("exams_hidden",hid);}
+  }else{
+    store.set("exams",store.get("exams",EXAMS_SEED).filter(x=>x.id!==del.dataset.id));
+  }
+  renderExams();renderHomeSummary();});
 $("#exam-add").addEventListener("click",()=>{
   const n=$("#exam-name").value.trim(),d=$("#exam-date").value;if(!n||!d)return;
   const ex=getExams();ex.push({id:"e"+Date.now(),n,d,note:$("#exam-note").value.trim()});store.set("exams",ex);
@@ -3034,8 +3038,8 @@ $("#cap-confirm").addEventListener("click",()=>{
   // Confirmé : ranger
   const dest=$("#cap-dest").value;const p=capResult;
   if(dest==="planning"){
-    const wd=p.date?(p.date.getDay()+6)%7:(new Date().getDay()+6)%7;
-    const pl=getPlanning();(pl[wd]=pl[wd]||[]).push({t:p.time||"—",b:p.title,n:p.date?fmtDate(p.date):""});savePlanning(pl);
+    const dk=p.date?dayKey(p.date):dayKey();
+    const pl=getPlanning();(pl[dk]=pl[dk]||[]).push({t:p.time||"—",b:p.title,n:p.date?fmtDate(p.date):""});savePlanning(pl);
     if(typeof renderPlanning==="function")renderPlanning();
   }else if(dest==="exam"){
     const ex=getExams();ex.push({id:"e"+Date.now(),n:p.title,d:p.date?dayKey(p.date):dayKey(),note:""});store.set("exams",ex);renderExams();
@@ -3062,6 +3066,16 @@ $("#ics-sync").addEventListener("click",()=>syncICS(false));
      store.set("habit_defs",merged);
    }
    store.set("hab_fmt",6);
+ }
+ // Migration : planning passe en calendrier daté → on efface les anciens blocs qui se répétaient chaque semaine
+ if(store.get("plan_fmt",0)<1){
+   const p=store.get("planning",null);
+   if(p&&typeof p==="object"){
+     // ne garde que les clés "date" (AAAA-MM-JJ), supprime les clés jour-de-semaine 0..6
+     const clean={};for(const k in p){if(/^\d{4}-\d{2}-\d{2}$/.test(k))clean[k]=p[k];}
+     store.set("planning",clean);
+   }
+   store.set("plan_fmt",1);
  }
  const last=store.get("ics_last",0);
  if($("#ics-status")&&store.get("real_events_synced",null))$("#ics-status").textContent="Cours à jour · "+new Date(last).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
