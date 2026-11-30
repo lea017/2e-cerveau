@@ -971,6 +971,10 @@ svg.bchart{width:100%;height:150px;display:block;margin-top:8px;overflow:visible
       <textarea id="ics-text" placeholder="Colle ici tout le contenu du fichier .ics (commence par BEGIN:VCALENDAR)"></textarea>
       <button class="btn ghost" id="ics-paste-btn" style="width:100%;margin-top:6px">Mettre à jour mon EDT</button>
     </details>
+    <details class="ics-paste"><summary>🔧 Diagnostic (si ça ne marche pas)</summary>
+      <button class="btn ghost" id="ics-diag" style="width:100%">Lancer le diagnostic</button>
+      <pre id="ics-diag-out" style="white-space:pre-wrap;font-size:.72rem;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:6px;max-height:220px;overflow:auto"></pre>
+    </details>
   </div>
 </section>
 
@@ -3100,6 +3104,33 @@ if(drop){["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.pre
 ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
 drop.addEventListener("drop",e=>{const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(f){const rd=new FileReader();rd.onload=()=>importICSText(String(rd.result));rd.readAsText(f);}});}
 $("#ics-paste-btn").addEventListener("click",()=>{const t=$("#ics-text").value.trim();if(importICSText(t))$("#ics-text").value="";});
+// Diagnostic de l'EDT : montre exactement ce qui bloque
+$("#ics-diag").addEventListener("click",async()=>{
+  const out=$("#ics-diag-out");const L=[];const log=(s)=>{L.push(s);out.textContent=L.join("\n");};
+  const synced=store.get("real_events_synced",null);
+  const seedDays=Object.keys(REAL_EVENTS_SEED).length;
+  const syncDays=synced?Object.keys(synced).length:0;
+  log("Version app : v58+ (import .ics)");
+  log("Seed intégré : "+seedDays+" jours");
+  log("Synchro stockée : "+(synced?syncDays+" jours":"aucune"));
+  log("Dernière synchro : "+(store.get("ics_last",0)?new Date(store.get("ics_last",0)).toLocaleString("fr-FR"):"jamais"));
+  // ce que voit l'app aujourd'hui
+  const tk=dayKey();const today=(getReal()[tk]||[]).map(e=>e.t+" "+e.b);
+  log("");log("Aujourd'hui ("+tk+") dans l'app :");log(today.length?today.join("\n"):"  (aucun cours)");
+  log("");log("Test des proxys…");
+  const enc=encodeURIComponent(ICS_URL);
+  const urls=[["corsproxy","https://corsproxy.io/?url="+enc],["allorigins","https://api.allorigins.win/raw?url="+enc],["codetabs","https://api.codetabs.com/v1/proxy/?quest="+ICS_URL],["thingproxy","https://thingproxy.freeboard.io/fetch/"+ICS_URL],["direct",ICS_URL]];
+  for(const[name,u]of urls){
+    try{const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),9000);
+      const r=await fetch(u,{cache:"no-store",signal:ctrl.signal});clearTimeout(to);
+      const txt=await r.text();
+      const nv=(txt.match(/BEGIN:VEVENT/g)||[]).length;
+      const ev=/BEGIN:VEVENT/.test(txt)?parseICS(txt):{};
+      log("• "+name+" : HTTP "+r.status+" · "+nv+" events bruts · "+Object.keys(ev).length+" jours parsés");
+    }catch(e){log("• "+name+" : ÉCHEC ("+(e.name==="AbortError"?"timeout":e.message)+")");}
+  }
+  log("");log("→ Recopie ceci à Claude.");
+});
 {
  // Migration : purge toute synchro ICS en cache (localStorage + Supabase) qui écrasait le seed
  if(store.get("ics_fmt",0)<4){store.set("real_events_synced",null);store.set("ics_last",0);store.set("ics_fmt",4);}
