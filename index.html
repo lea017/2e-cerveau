@@ -1481,19 +1481,20 @@ const REVISION_BLOCKS={
   "2027-01-04":[{"t":"10:00","e":"12:00","b":"TOEIC — dernier test blanc + relire le carnet","cat":"revision"}],
   "2027-01-05":[{"t":"19:00","e":"19:45","b":"TOEIC léger — fiches grammaire","cat":"revision"}],
   "2027-01-06":[{"t":"19:00","e":"19:30","b":"TOEIC léger — relire fiches + préparer les affaires (convoc, pièce d'identité)","cat":"revision"}],
-  "2027-01-08":[{"t":"19:00","e":"20:00","b":"MPO — fiches + récitation + exos type","cat":"revision"}],
-  "2027-01-09":[{"t":"19:00","e":"20:00","b":"MPO — fiches + récitation + exos type","cat":"revision"}],
-  "2027-01-10":[{"t":"10:00","e":"11:30","b":"MPO — révisions + exos TT/proba","cat":"revision"}],
-  "2027-01-12":[{"t":"19:00","e":"20:00","b":"MPO — fiches + récitation + exos type","cat":"revision"}],
-  "2027-01-13":[{"t":"19:00","e":"20:00","b":"MPO — fiches + récitation + exos type","cat":"revision"}],
-  "2027-01-14":[{"t":"19:00","e":"20:00","b":"MPO — fiches + récitation + exos type","cat":"revision"}],
-  "2027-01-15":[{"t":"19:00","e":"20:00","b":"MPO — fiches + récitation + exos type","cat":"revision"}],
-  "2027-01-16":[{"t":"19:00","e":"20:00","b":"MPO — fiches + récitation + exos type","cat":"revision"}],
-  "2027-01-17":[{"t":"10:00","e":"11:30","b":"MPO — gros point révisions (exam dans 1 jour)","cat":"revision"}],
+  "2027-01-08":[{"t":"19:00","e":"20:15","b":"MPO — fiches + récitation active","cat":"revision"},{"t":"20:30","e":"21:30","b":"TT — refaire les TD à fond (sans corrigé)","cat":"revision"}],
+  "2027-01-09":[{"t":"19:00","e":"20:15","b":"MPO — récitation + exos type","cat":"revision"},{"t":"20:30","e":"21:30","b":"Proba — refaire les TD (sans corrigé)","cat":"revision"}],
+  "2027-01-10":[{"t":"09:30","e":"11:30","b":"MPO — gros bloc : tout le cours en fiches","cat":"revision"},{"t":"14:00","e":"15:30","b":"TT — exos type au chrono + corriger","cat":"revision"},{"t":"15:45","e":"17:00","b":"Proba — exos type au chrono + corriger","cat":"revision"}],
+  "2027-01-11":[{"t":"09:30","e":"11:30","b":"MPO — récitation (se cacher le cours)","cat":"revision"},{"t":"14:00","e":"15:30","b":"TT — annales / exos supplémentaires","cat":"revision"},{"t":"15:45","e":"17:00","b":"Proba — annales / exos supplémentaires","cat":"revision"}],
+  "2027-01-12":[{"t":"19:00","e":"20:15","b":"MPO — points faibles + exos","cat":"revision"},{"t":"20:30","e":"21:30","b":"TT — refaire les exos ratés","cat":"revision"}],
+  "2027-01-13":[{"t":"19:00","e":"20:15","b":"MPO — récitation + exos type","cat":"revision"},{"t":"20:30","e":"21:30","b":"Proba — refaire les exos ratés","cat":"revision"}],
+  "2027-01-14":[{"t":"19:00","e":"20:15","b":"MPO — fiches : chapitres difficiles","cat":"revision"},{"t":"20:30","e":"21:30","b":"TT — exos chrono","cat":"revision"}],
+  "2027-01-15":[{"t":"19:00","e":"20:15","b":"MPO — récitation complète","cat":"revision"},{"t":"20:30","e":"21:30","b":"Proba — exos chrono","cat":"revision"}],
+  "2027-01-16":[{"t":"19:00","e":"20:30","b":"MPO — révision générale (tout réciter)","cat":"revision"},{"t":"20:30","e":"21:15","b":"Soutenance — préparer sa partie d'oral","cat":"revision"}],
+  "2027-01-17":[{"t":"09:30","e":"11:30","b":"MPO — simulation d'exam (sujet type au chrono)","cat":"revision"},{"t":"14:00","e":"15:30","b":"MPO — corriger + revoir les dernières erreurs","cat":"revision"},{"t":"16:00","e":"17:00","b":"Soutenance — répéter l'oral","cat":"revision"}],
   "2027-01-18":[{"t":"19:00","e":"20:30","b":"Soutenance — répétition orale de groupe (la veille)","cat":"revision"}],
-  "2027-01-19":[{"t":"19:00","e":"20:00","b":"Proba — exos sans corrigé, au chrono","cat":"revision"}],
-  "2027-01-20":[{"t":"19:00","e":"20:00","b":"Proba — exos sans corrigé, au chrono","cat":"revision"},{"t":"20:00","e":"20:45","b":"TT — exos sans corrigé","cat":"revision"}],
-  "2027-01-21":[{"t":"19:00","e":"20:00","b":"TT — exos sans corrigé, au chrono","cat":"revision"}],
+  "2027-01-19":[{"t":"19:00","e":"20:30","b":"Proba — exos intensifs sans corrigé","cat":"revision"},{"t":"20:45","e":"21:30","b":"TT — exos (en parallèle)","cat":"revision"}],
+  "2027-01-20":[{"t":"19:00","e":"20:30","b":"Proba — simulation d'exam au chrono + corriger","cat":"revision"},{"t":"20:45","e":"21:30","b":"TT — exos chrono","cat":"revision"}],
+  "2027-01-21":[{"t":"19:00","e":"21:00","b":"TT — simulation d'exam complète + corriger les erreurs","cat":"revision"}],
 };
 function getPlanning(){return store.get("planning",PLANNING_SEED);}
 function savePlanning(p){store.set("planning",p);}
@@ -3178,16 +3179,17 @@ $("#ics-diag").addEventListener("click",async()=>{
    store.set("plan_fmt",1);
  }
  // Migration : injecte les blocs de révision du plan de janvier dans le planning daté (sans doublon)
- if(store.get("plan_fmt",0)<2){
+ if(store.get("plan_fmt",0)<3){
    const p=store.get("planning",{})||{};
+   // sur chaque jour couvert par le plan : on enlève d'abord les anciens blocs auto de révision
+   // (cat "revision"), on garde les blocs perso de Léa, puis on réinjecte le plan à jour.
    for(const dk in REVISION_BLOCKS){
-     const day=(p[dk]=p[dk]||[]);
-     REVISION_BLOCKS[dk].forEach(rb=>{
-       if(!day.some(x=>x.t===rb.t&&x.b===rb.b))day.push({...rb});
-     });
+     let day=(p[dk]||[]).filter(x=>x.cat!=="revision");
+     REVISION_BLOCKS[dk].forEach(rb=>day.push({...rb}));
      day.sort((a,b)=>String(a.t).localeCompare(String(b.t)));
+     p[dk]=day;
    }
-   store.set("planning",p);store.set("plan_fmt",2);
+   store.set("planning",p);store.set("plan_fmt",3);
  }
  const last=store.get("ics_last",0);
  if($("#ics-status")&&store.get("real_events_synced",null))$("#ics-status").textContent="Cours à jour · "+new Date(last).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
