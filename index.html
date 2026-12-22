@@ -1473,14 +1473,14 @@ const REVISION_BLOCKS={
   "2026-12-22":[{"t":"19:00","e":"19:45","b":"TOEIC — Part 5 grammaire + carnet d'erreurs","cat":"revision"},{"t":"19:45","e":"20:45","b":"Coque 3D SolidWorks","cat":"revision"}],
   "2026-12-23":[{"t":"19:00","e":"19:45","b":"TOEIC — Part 5 grammaire + carnet d'erreurs","cat":"revision"},{"t":"19:45","e":"20:45","b":"Coque 3D SolidWorks","cat":"revision"}],
   "2026-12-26":[{"t":"09:30","e":"12:00","b":"Coque 3D SolidWorks — FINIR","cat":"revision"},{"t":"14:00","e":"16:00","b":"TOEIC — test blanc COMPLET (chrono) + carnet","cat":"revision"}],
-  "2026-12-28":[{"t":"10:00","e":"11:30","b":"MPO — fiches de synthèse + récitation","cat":"revision"},{"t":"14:00","e":"14:45","b":"TOEIC — Part 5 + Part 7","cat":"revision"}],
-  "2026-12-29":[{"t":"10:00","e":"11:30","b":"TT — refaire les TD/exos","cat":"revision"},{"t":"14:00","e":"14:45","b":"TOEIC — Part 5 + Part 7","cat":"revision"}],
-  "2026-12-30":[{"t":"10:00","e":"11:30","b":"Proba — refaire les TD/exos","cat":"revision"},{"t":"14:00","e":"14:45","b":"TOEIC — Part 5 + Part 7","cat":"revision"}],
-  "2027-01-02":[{"t":"10:00","e":"12:00","b":"TOEIC — test blanc COMPLET + relire tout le carnet","cat":"revision"}],
-  "2027-01-03":[{"t":"10:00","e":"10:45","b":"TOEIC — Part 5 + Part 7 (lecture rapide)","cat":"revision"},{"t":"11:00","e":"11:45","b":"MPO — entretien des fiches","cat":"revision"}],
-  "2027-01-04":[{"t":"10:00","e":"12:00","b":"TOEIC — dernier test blanc + relire le carnet","cat":"revision"}],
-  "2027-01-05":[{"t":"19:00","e":"19:45","b":"TOEIC léger — fiches grammaire","cat":"revision"}],
-  "2027-01-06":[{"t":"19:00","e":"19:30","b":"TOEIC léger — relire fiches + préparer les affaires (convoc, pièce d'identité)","cat":"revision"}],
+  "2026-12-28":[{"t":"10:00","e":"11:15","b":"TOEIC — Part 5 grammaire + vocab","cat":"revision"},{"t":"11:30","e":"12:15","b":"TOEIC — Part 7 (lecture rapide)","cat":"revision"},{"t":"14:30","e":"16:00","b":"MPO — fiches de synthèse + récitation","cat":"revision"}],
+  "2026-12-29":[{"t":"10:00","e":"11:15","b":"TOEIC — Part 5 + Listening (Part 3-4)","cat":"revision"},{"t":"11:30","e":"12:15","b":"TOEIC — carnet d'erreurs : revoir les ratés","cat":"revision"},{"t":"14:30","e":"16:00","b":"TT — refaire les TD/exos","cat":"revision"}],
+  "2026-12-30":[{"t":"10:00","e":"11:15","b":"TOEIC — Part 5 + Part 7","cat":"revision"},{"t":"11:30","e":"12:15","b":"TOEIC — Listening (écoute active)","cat":"revision"},{"t":"14:30","e":"16:00","b":"Proba — refaire les TD/exos","cat":"revision"}],
+  "2027-01-02":[{"t":"10:00","e":"12:00","b":"TOEIC — test blanc COMPLET + relire tout le carnet","cat":"revision"},{"t":"14:30","e":"15:30","b":"TOEIC — revoir les erreurs du test blanc","cat":"revision"}],
+  "2027-01-03":[{"t":"10:00","e":"11:15","b":"TOEIC — Part 5 (points faibles) + vocab","cat":"revision"},{"t":"11:30","e":"12:30","b":"TOEIC — Part 7 lecture rapide au chrono","cat":"revision"},{"t":"14:30","e":"15:15","b":"TOEIC — Listening (Part 3-4)","cat":"revision"}],
+  "2027-01-04":[{"t":"10:00","e":"12:00","b":"TOEIC — dernier test blanc + relire le carnet","cat":"revision"},{"t":"14:30","e":"15:30","b":"TOEIC — fiches grammaire : tout revoir","cat":"revision"}],
+  "2027-01-05":[{"t":"19:00","e":"20:15","b":"TOEIC — Part 5 + carnet d'erreurs","cat":"revision"}],
+  "2027-01-06":[{"t":"19:00","e":"19:45","b":"TOEIC — relire fiches grammaire (léger, J-1)","cat":"revision"},{"t":"19:45","e":"20:00","b":"Préparer les affaires (convoc, pièce d'identité, crayons)","cat":"revision"}],
   "2027-01-08":[{"t":"19:00","e":"20:15","b":"MPO — fiches + récitation active","cat":"revision"},{"t":"20:30","e":"21:30","b":"TT — refaire les TD à fond (sans corrigé)","cat":"revision"}],
   "2027-01-09":[{"t":"19:00","e":"20:15","b":"MPO — récitation + exos type","cat":"revision"},{"t":"20:30","e":"21:30","b":"Proba — refaire les TD (sans corrigé)","cat":"revision"}],
   "2027-01-10":[{"t":"09:30","e":"11:30","b":"MPO — gros bloc : tout le cours en fiches","cat":"revision"},{"t":"14:00","e":"15:30","b":"TT — exos type au chrono + corriger","cat":"revision"},{"t":"15:45","e":"17:00","b":"Proba — exos type au chrono + corriger","cat":"revision"}],
@@ -3179,7 +3179,7 @@ $("#ics-diag").addEventListener("click",async()=>{
    store.set("plan_fmt",1);
  }
  // Migration : injecte les blocs de révision du plan de janvier dans le planning daté (sans doublon)
- if(store.get("plan_fmt",0)<3){
+ if(store.get("plan_fmt",0)<4){
    const p=store.get("planning",{})||{};
    // sur chaque jour couvert par le plan : on enlève d'abord les anciens blocs auto de révision
    // (cat "revision"), on garde les blocs perso de Léa, puis on réinjecte le plan à jour.
@@ -3189,7 +3189,7 @@ $("#ics-diag").addEventListener("click",async()=>{
      day.sort((a,b)=>String(a.t).localeCompare(String(b.t)));
      p[dk]=day;
    }
-   store.set("planning",p);store.set("plan_fmt",3);
+   store.set("planning",p);store.set("plan_fmt",4);
  }
  const last=store.get("ics_last",0);
  if($("#ics-status")&&store.get("real_events_synced",null))$("#ics-status").textContent="Cours à jour · "+new Date(last).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
